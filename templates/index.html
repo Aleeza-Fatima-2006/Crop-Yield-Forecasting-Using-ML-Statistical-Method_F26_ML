@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crop Yield Predictor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true">
+    <img class="backdrop-layer visible" src="{{ url_for('static', filename='backdrops/default.svg') }}" alt="">
+    <img class="backdrop-layer" src="" alt="">
+  </div>
+  <div class="page">
+
+    <header class="header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21V10"/>
+            <path d="M12 14c-3.5 0-6-2.5-6-6 3.5 0 6 2.5 6 6z"/>
+            <path d="M12 11c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Crop Yield Predictor</h1>
+          <p class="subtitle">Estimate your harvest and how to improve it</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="switch unit-switch" role="radiogroup" aria-label="Yield units">
+          <label><input type="radio" name="unit" value="ha" checked><span>tons / hectare</span></label>
+          <label><input type="radio" name="unit" value="acre"><span>kg / acre</span></label>
+        </div>
+        <div class="model-pill">
+          <span class="dot" aria-hidden="true"></span>
+          {{ best['Model'] }} model &middot; {{ '%.1f' % best['Accuracy (%)'] }}% accuracy
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+
+      <!-- ===== Farm details form ===== -->
+      <form id="farm-form" class="card form-card area-form" novalidate>
+        <div class="card-head">
+          <h2>Farm details</h2>
+          <div class="head-actions">
+            <button type="button" id="sample-btn" class="chip-btn" title="Fill the form with a random real farm">Try a sample farm</button>
+            <button type="button" id="reset-btn" class="text-btn">Reset</button>
+          </div>
+        </div>
+
+        <div class="progress" aria-live="polite">
+          <div class="progress-top">
+            <span id="progress-text">0 of 13 details filled</span>
+            <span id="progress-note">About 2 minutes</span>
+          </div>
+          <div class="progress-track"><span id="progress-bar"></span></div>
+        </div>
+
+        <fieldset>
+          <legend>Location &amp; crop</legend>
+          <div class="grid">
+            <label class="field">
+              <span>Country</span>
+              <select name="Country" required>
+                <option value="" selected disabled hidden>Select your country</option>
+                {% for c in options['Country'] %}<option>{{ c }}</option>{% endfor %}
+              </select>
+            </label>
+            <label class="field">
+              <span>Region</span>
+              <select name="Region" required>
+                <option value="" selected disabled hidden>Select your region</option>
+                {% for r in options['Region'] %}<option>{{ r }}</option>{% endfor %}
+              </select>
+            </label>
+            <label class="field">
+              <span>Crop</span>
+              <select name="Crop" required>
+                <option value="" selected disabled hidden>Select your crop</option>
+                {% for c in options['Crop'] %}<option>{{ c }}</option>{% endfor %}
+              </select>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Season</legend>
+          <div class="grid">
+            <label class="field">
+              <span>Year</span>
+              <input type="number" name="Year" placeholder="Current year, e.g. 2026" min="{{ ranges['Year'][0] }}" max="{{ ranges['Year'][1] }}" step="1">
+            </label>
+            <label class="field">
+              <span>Days to harvest</span>
+              <input type="number" name="Days_to_Harvest" placeholder="e.g. 130" min="{{ ranges['Days_to_Harvest'][0] }}" max="{{ ranges['Days_to_Harvest'][1] }}" step="1">
+              <small class="help">Sowing to harvest, often 100&ndash;160</small>
+            </label>
+            <label class="field">
+              <span>Previous 5-yr yield <em>optional</em></span>
+              <input type="number" name="Prev_5yr_Avg_Yield" placeholder="e.g. 3.5" min="{{ ranges['Prev_5yr_Avg_Yield'][0] }}" max="{{ ranges['Prev_5yr_Avg_Yield'][1] }}" step="0.01">
+              <small class="help">Tons/ha &middot; leave empty if unsure</small>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Soil</legend>
+          <div class="grid">
+            <label class="field wide">
+              <span>Soil type</span>
+              <select name="Soil_Type" required>
+                <option value="" selected disabled hidden>Select your soil type</option>
+                <option value="Loam">Loam &ndash; crumbly, best for most crops</option>
+                <option value="Clay">Clay &ndash; sticky, holds water</option>
+                <option value="Silt">Silt &ndash; smooth, fertile</option>
+                <option value="Sandy">Sandy &ndash; gritty, dries out fast</option>
+                <option value="Peaty">Peaty &ndash; dark, spongy, wet</option>
+                <option value="Chalky">Chalky &ndash; stony, pale</option>
+              </select>
+              <small class="help">Not sure? Loam is the most common farm soil</small>
+            </label>
+            <label class="field">
+              <span>Soil pH</span>
+              <input type="number" name="Soil_pH" placeholder="e.g. 6.5" min="{{ ranges['Soil_pH'][0] }}" max="{{ ranges['Soil_pH'][1] }}" step="0.1">
+              <small class="help">7 is neutral &middot; most crops like 6&ndash;7</small>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Weather</legend>
+          <div class="grid">
+            <label class="field">
+              <span>Rainfall <em>mm</em></span>
+              <input type="number" name="Rainfall_mm" placeholder="e.g. 600" min="{{ ranges['Rainfall_mm'][0] }}" max="{{ ranges['Rainfall_mm'][1] }}" step="1">
+              <small class="help">Total rain over the growing season</small>
+            </label>
+            <label class="field">
+              <span>Temperature <em>°C</em></span>
+              <input type="number" name="Temperature_Celsius" placeholder="e.g. 22" min="{{ ranges['Temperature_Celsius'][0] }}" max="{{ ranges['Temperature_Celsius'][1] }}" step="0.1">
+              <small class="help">Average over the growing season</small>
+            </label>
+            <label class="field">
+              <span>Usual weather</span>
+              <select name="Weather_Condition" required>
+                <option value="" selected disabled hidden>Select usual weather</option>
+                {% for w in options['Weather_Condition'] %}<option>{{ w }}</option>{% endfor %}
+              </select>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Farming practice</legend>
+          <div class="grid">
+            <div class="field">
+              <span id="fert-label">Fertilizer used</span>
+              <div class="switch" role="radiogroup" aria-labelledby="fert-label">
+                <label><input type="radio" name="Fertilizer_Used" value="Yes"><span>Yes</span></label>
+                <label><input type="radio" name="Fertilizer_Used" value="No"><span>No</span></label>
+              </div>
+            </div>
+            <label class="field">
+              <span>Fertilizer <em>kg/ha</em></span>
+              <input type="number" name="Fertilizer_kg_per_ha" placeholder="e.g. 100" min="{{ ranges['Fertilizer_kg_per_ha'][0] }}" max="{{ ranges['Fertilizer_kg_per_ha'][1] }}" step="1">
+              <small class="help">100 kg/ha &asymp; 40 kg per acre</small>
+            </label>
+            <div class="field">
+              <span id="irr-label">Irrigation used</span>
+              <div class="switch" role="radiogroup" aria-labelledby="irr-label">
+                <label><input type="radio" name="Irrigation_Used" value="Yes"><span>Yes</span></label>
+                <label><input type="radio" name="Irrigation_Used" value="No"><span>No</span></label>
+              </div>
+              <small class="help">Canal, well, sprinkler or drip</small>
+            </div>
+          </div>
+        </fieldset>
+
+        <p id="form-errors" class="errors" role="alert" hidden></p>
+
+        <button type="submit" id="predict-btn" class="primary-btn">Predict yield</button>
+      </form>
+
+      <!-- ===== Prediction & recommendations ===== -->
+      <section class="col area-results">
+
+        <div class="card result-card" aria-live="polite">
+
+          <div id="result-empty">
+            <h2>How it works</h2>
+            <p class="hint">Three simple steps</p>
+            <ol class="steps">
+              <li><span class="step-n">1</span><div><b>Describe your farm</b><p>Location, crop, soil, weather and how you farm.</p></div></li>
+              <li><span class="step-n">2</span><div><b>See your expected harvest</b><p>An estimate of your yield, compared with farms like yours.</p></div></li>
+              <li><span class="step-n">3</span><div><b>Get advice</b><p>Simple changes to fertilizer, water and soil that can raise your yield.</p></div></li>
+            </ol>
+          </div>
+
+          <div id="result" hidden>
+            <h2>Predicted yield</h2>
+            <div class="figure">
+              <span id="prediction-value" class="value">0.00</span>
+              <span class="unit unit-long">tons per hectare</span>
+            </div>
+            <p id="comparison" class="comparison"></p>
+            <p id="likely" class="likely"></p>
+
+            <div class="range">
+              <div class="track">
+                <div id="range-avg" class="avg-tick" title="Country average"></div>
+                <div id="range-marker" class="marker"></div>
+              </div>
+              <div class="range-labels">
+                <span id="range-low"></span>
+                <span class="range-caption">typical range for <span id="range-crop"></span></span>
+                <span id="range-high"></span>
+              </div>
+            </div>
+
+            <button type="button" id="report-btn" class="secondary-btn">Save report as PDF</button>
+          </div>
+        </div>
+
+        <div class="card reco-card" id="reco-card" aria-live="polite" hidden>
+          <h2>Recommendations</h2>
+          <p class="hint">Changes that can raise your yield.</p>
+
+          <div id="reco">
+            <div class="reco-summary">
+              <div>
+                <span class="reco-label">Yield with these changes</span>
+                <div class="reco-figure">
+                  <span id="reco-yield" class="value-sm">0.00</span>
+                  <span class="unit unit-short">t/ha</span>
+                </div>
+              </div>
+              <span id="reco-gain" class="gain-chip"></span>
+            </div>
+
+            <ul id="reco-items" class="reco-items"></ul>
+
+            <div class="tips">
+              <h3>Good to know</h3>
+              <ul id="reco-tips"></ul>
+            </div>
+
+            <button type="button" id="apply-btn" class="secondary-btn">Apply recommendations to the form</button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ===== Insights ===== -->
+      <section class="col area-insights">
+
+        <div class="card">
+          <h2>What if?</h2>
+          <p class="hint">Yield at different fertilizer amounts</p>
+          <div id="whatif-empty" class="muted-line">Results appear after a prediction.</div>
+          <div id="whatif" hidden>
+            <div class="legend">
+              <span><i class="swatch swatch-no"></i>No irrigation</span>
+              <span><i class="swatch swatch-yes"></i>With irrigation</span>
+            </div>
+            <div id="whatif-rows" class="whatif-rows"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>About the model</h2>
+          <p class="hint">How far you can trust the prediction</p>
+          <div class="about-row"><span>Accuracy on unseen farms</span><b>{{ '%.0f' % best['Accuracy (%)'] }}%</b></div>
+          <div class="about-row"><span>Typical error</span><b>&plusmn; <span class="unit-value" data-tons="{{ mae }}">{{ '%.2f' % mae }} t/ha</span></b></div>
+          <div class="about-row"><span>Trained on</span><b>{{ '{:,}'.format(records) }} farm records</b></div>
+
+          <details class="models-details">
+            <summary>Compare all {{ models|length }} models</summary>
+            <ul class="models">
+              {% for m in models %}
+              <li class="{% if loop.first %}best{% endif %}">
+                <span class="model-name">{{ m['Model'] }}</span>
+                <span class="model-bar"><span style="width: {{ m['Accuracy (%)'] }}%"></span></span>
+                <span class="model-score">{{ '%.1f' % m['Accuracy (%)'] }}%</span>
+              </li>
+              {% endfor %}
+            </ul>
+          </details>
+        </div>
+
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Predictions are estimates from a machine learning model trained on {{ '{:,}'.format(records) }} farm records.</span>
+    </footer>
+  </div>
+
+  <!-- Printable report (only visible when saving as PDF) -->
+  <section id="report" class="report" aria-hidden="true">
+    <header class="report-head">
+      <h1>Crop Yield Report</h1>
+      <p id="report-date"></p>
+    </header>
+    <h2>Farm details</h2>
+    <table id="report-farm"></table>
+    <h2>Predicted yield</h2>
+    <p id="report-yield" class="report-yield"></p>
+    <p id="report-context"></p>
+    <h2>Recommendations</h2>
+    <ul id="report-reco"></ul>
+    <p id="report-plan"></p>
+    <h2>Good to know</h2>
+    <ul id="report-tips"></ul>
+    <p class="report-note">Estimate from a {{ best['Model'] }} model ({{ '%.0f' % best['Accuracy (%)'] }}% accuracy on unseen farms, typical error &plusmn; {{ '%.2f' % mae }} t/ha).</p>
+  </section>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

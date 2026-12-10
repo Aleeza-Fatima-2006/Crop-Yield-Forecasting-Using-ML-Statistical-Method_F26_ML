@@ -1,0 +1,21 @@
+# Files recreated by the notebooks
+crop_yield_cleaned.csv
+
+# CatBoost training logs
+catboost_info/
+
+# Jupyter autosaves
+.ipynb_checkpoints/
+
+# Python cache and virtual environments
+__pycache__/
+*.pyc
+venv/
+.venv/
+env/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
