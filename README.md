@@ -51,10 +51,10 @@ The ensemble models do much better than Linear Regression because yield does not
 | `Crop_Yield_Prediction_Proposal.docx` | Project proposal |
 | `crop_yield_realistic.csv` | Raw dataset (with errors) |
 | `best_crop_yield_model.pkl` | Saved best model (full pipeline: preprocessing + CatBoost) |
+| `models/` | All six trained models (full pipelines), so the web app can switch between them |
 | `crop_yield_model_comparison.csv` | Comparison table of the six models |
 | `app.py` | Flask web app (backend) |
 | `templates/index.html`, `static/style.css`, `static/script.js` | Web app page, styling and behaviour |
-| `static/backdrops/` | Soft field illustrations shown behind the dashboard for each crop |
 | `screenshot.png` | Screenshot of the web app |
 
 ## How to run
@@ -67,11 +67,11 @@ The ensemble models do much better than Linear Regression because yield does not
    ```bash
    jupyter notebook
    ```
-3. Run all cells. The notebook recreates `crop_yield_cleaned.csv`, `crop_yield_model_comparison.csv` and `best_crop_yield_model.pkl`.
+3. Run all cells. The notebook recreates `crop_yield_cleaned.csv`, `crop_yield_model_comparison.csv`, `best_crop_yield_model.pkl` and the six models in `models/`.
 
 ## Web app
 
-A simple web dashboard for predicting yield, built with Flask.
+A web dashboard for predicting yield and getting advice, built with Flask.
 
 ![Crop Yield Predictor web app](screenshot.png)
 
@@ -83,17 +83,19 @@ python app.py
 Then open **http://127.0.0.1:5000** in your browser.
 
 **What it does:**
-- A guided form with a short explanation under the harder fields, a progress bar ("8 of 13 details filled") and an optional **Try a sample farm** button that fills in a random real farm from the dataset
-- The predicted yield with a **likely range** (based on the model's typical error), compared with the average for that crop in that country
-- **Recommendations:** the app tests different fertilizer amounts, irrigation and soil pH with the model and suggests the changes that raise the yield most, with the predicted yield if they are followed. One click applies them to the form.
-- Simple climate tips when rainfall or temperature don't suit the crop
-- A *what if* chart: yield at different fertilizer amounts, with and without irrigation
-- A **tons/hectare ↔ kg/acre** switch for all results
-- **Save report as PDF**: a clean one-page report of the farm, prediction and advice
-- *About the model*: accuracy, typical error and a comparison of all six models
-- A soft illustrated field of the chosen crop along the bottom of the page
+- **Live prediction:** pick a crop, location, soil and weather, and the predicted yield appears and updates as you move the sliders. There is no Predict button.
+- **Choose the model:** CatBoost (the best) is used by default, but any of the six models can be picked from the *Model* menu at the top.
+- **A growing field:** the crop stalks in the result card grow to a height that matches the predicted yield, next to dashed lines for the country average and the yield with the recommended changes.
+- Easy inputs: crop tiles, sliders for rainfall, temperature, soil pH and fertilizer (with a dashed "good zone" for the chosen crop), and chips for soil and weather. **Try a sample farm** fills in a random real farm from the dataset.
+- The predicted yield with a **likely range** (± the model's typical error), compared with the average for that crop in that country
+- **What if?** A curve of yield against fertilizer, with and without irrigation. Drag the dot to try an amount.
+- **Recommendations:** the app tests fertilizer amounts, irrigation and soil pH with the model and suggests the changes that raise the yield most. Each change has its own switch to show what it is worth, and **Apply to my farm** puts the chosen changes into the form.
+- **Why this number?** For each detail of the farm, the app puts back the value of a typical farm of the same crop and country and shows how much the prediction changes. This works the same way for all six models.
+- **Compare farms:** pin up to four predictions and see them side by side
+- **The model:** training vs test scores, accuracy and typical error of all six models
+- A **tons/hectare ↔ kg/acre** switch, a **Save report** button (one-page PDF through the browser's print dialog) and a layout that also works on phones
 
-The app uses `best_crop_yield_model.pkl`, `crop_yield_model_comparison.csv` and `crop_yield_realistic.csv`, so these files must be in the same folder as `app.py`.
+The app uses `crop_yield_model_comparison.csv`, `crop_yield_realistic.csv`, the `models/` folder and `best_crop_yield_model.pkl`, so these must be in the same folder as `app.py`. If `models/` is missing, the app still runs with the best model only.
 
 ## Predicting yield with the saved model
 
