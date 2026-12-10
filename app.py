@@ -35,6 +35,10 @@ RANGES = {
     'Prev_5yr_Avg_Yield': (0, 25),
 }
 
+# Ranges used to clean the dataset: exactly the same as `valid_ranges` in the notebook.
+# (The form above also accepts future years so a farmer can predict the coming season.)
+CLEAN_RANGES = dict(RANGES, Year=(2000, 2025))
+
 LABELS = {
     'Country': 'country', 'Region': 'region', 'Crop': 'crop', 'Soil_Type': 'soil type',
     'Weather_Condition': 'weather condition', 'Soil_pH': 'soil pH', 'Year': 'year',
@@ -77,10 +81,15 @@ def load_clean_data():
     for col in ['Fertilizer_Used', 'Irrigation_Used']:
         df[col] = df[col].astype(str).str.strip().str.title().map(yes_no)
 
-    for col in list(RANGES) + ['Yield_tons_per_hectare']:
+    for col in list(CLEAN_RANGES) + ['Yield_tons_per_hectare']:
         df[col] = pd.to_numeric(df[col], errors='coerce')
-    for col, (low, high) in RANGES.items():
+    for col, (low, high) in CLEAN_RANGES.items():
         df.loc[~df[col].between(low, high), col] = np.nan
+
+    # If no fertilizer was used, the amount is 0 (same as the notebook)
+    no_fertilizer = (df['Fertilizer_Used'] == 'No') & df['Fertilizer_kg_per_ha'].isna()
+    df.loc[no_fertilizer, 'Fertilizer_kg_per_ha'] = 0
+
     return df[df['Yield_tons_per_hectare'].between(0.01, 25)]
 
 

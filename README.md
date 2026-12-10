@@ -24,7 +24,7 @@ The ensemble models do much better than Linear Regression because yield does not
 
 ## Dataset
 
-`crop_yield_realistic.csv`: 60,000 synthetic farm records made by `generate_dataset.py`. The data follows realistic farming relationships, and real-world data problems were added on purpose so the cleaning step has something to fix.
+`crop_yield_realistic.csv`: 60,000 synthetic farm records. The data follows realistic farming relationships, and real-world data problems were added on purpose so the cleaning step has something to fix.
 
 | Column | Description |
 |---|---|
@@ -47,8 +47,9 @@ The ensemble models do much better than Linear Regression because yield does not
 |---|---|
 | `Crop_Yield_Simple_EDA_Preprocessing and Model Training.ipynb` | Data checks, cleaning, EDA charts, and training/testing of the six models |
 | `Crop_Yield_Simple_EDA_Preprocessing_Model Training and Model Comparison.ipynb` | **Final project:** everything above plus model comparison, best-model selection, cross-validation, feature importance and yield prediction |
+| `Crop_Yield_EDA_Preprocessing.ipynb` | Early first version of the EDA and cleaning (kept for reference) |
+| `Crop_Yield_Prediction_Proposal.docx` | Project proposal |
 | `crop_yield_realistic.csv` | Raw dataset (with errors) |
-| `generate_dataset.py` | Script that created the dataset |
 | `best_crop_yield_model.pkl` | Saved best model (full pipeline: preprocessing + CatBoost) |
 | `crop_yield_model_comparison.csv` | Comparison table of the six models |
 | `app.py` | Flask web app (backend) |
@@ -67,8 +68,6 @@ The ensemble models do much better than Linear Regression because yield does not
    jupyter notebook
    ```
 3. Run all cells. The notebook recreates `crop_yield_cleaned.csv`, `crop_yield_model_comparison.csv` and `best_crop_yield_model.pkl`.
-
-To create the dataset again from scratch: `python generate_dataset.py crop_yield_realistic.csv`
 
 ## Web app
 
