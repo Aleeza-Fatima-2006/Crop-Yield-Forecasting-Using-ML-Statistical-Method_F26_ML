@@ -7,88 +7,175 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 22V9M12 14c-3.5 0-6-2.5-6-6 3.5 0 6 2.5 6 6zM12 11c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6z%22 fill=%22none%22 stroke=%22%23CFA15A%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Noto+Nastaliq+Urdu:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body class="mode-farmer">
 
 <header class="top">
   <div class="logo">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 22V9"/><path d="M12 14c-3.5 0-6-2.5-6-6 3.5 0 6 2.5 6 6zM12 11c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6z"/></svg>
-    <span>Harvest</span>
+    <span data-i18n="brand">Harvest</span>
   </div>
 
-  <nav class="tabs" role="tablist">
-    <button role="tab" class="tab on" data-view="predict" aria-selected="true">Predict</button>
-    <button role="tab" class="tab" data-view="compare" aria-selected="false">Compare farms <span id="pin-count" class="count" hidden></span></button>
-    <button role="tab" class="tab" data-view="model" aria-selected="false">The model</button>
+  <nav class="tabs expert" role="tablist">
+    <button role="tab" class="tab on" data-view="farmer" aria-selected="true" data-i18n="tab.farmer">For farmers</button>
+    <button role="tab" class="tab" data-view="predict" aria-selected="false"><span data-i18n="tab.predict">Detailed</span></button>
+    <button role="tab" class="tab" data-view="compare" aria-selected="false"><span data-i18n="tab.compare">Compare farms</span> <span id="pin-count" class="count" hidden></span></button>
+    <button role="tab" class="tab" data-view="model" aria-selected="false" data-i18n="tab.model">The model</button>
   </nav>
 
   <div class="top-right">
-    <div class="status" id="status"><i></i><span>Choose a crop to begin</span></div>
+    <div class="status expert" id="status"><i></i><span data-i18n="status.start">Choose a crop to begin</span></div>
 
-    <div class="model-pick">
+    <div class="model-pick expert">
       <button type="button" id="model-btn" class="model-btn" aria-haspopup="listbox" aria-expanded="false">
-        <span class="model-btn-label">Model</span>
-        <b id="model-name">{{ best_model }}</b>
+        <span class="model-btn-label" data-i18n="model.label">Model</span>
+        <b id="model-name" dir="ltr">{{ best_model }}</b>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
       </button>
       <ul id="model-menu" class="model-menu" role="listbox" hidden>
         {% for m in models %}
         <li role="option" tabindex="0" data-model="{{ m.name }}" aria-selected="{{ 'true' if m.best else 'false' }}" class="{{ 'disabled' if not m.available }}">
-          <span class="mm-name">{{ m.name }}{% if m.best %} <em>best</em>{% endif %}</span>
+          <span class="mm-name"><span dir="ltr">{{ m.name }}</span>{% if m.best %} <em data-i18n="model.best">best</em>{% endif %}</span>
           <span class="mm-bar"><span style="width: {{ m.accuracy }}%"></span></span>
           <span class="mm-acc">{{ '%.1f' % m.accuracy }}%</span>
         </li>
         {% endfor %}
-        <li class="mm-note">Accuracy = R² on 11,718 farms the model never saw.</li>
+        <li class="mm-note" data-i18n="model.note">Accuracy = R² on 11,718 farms the model never saw.</li>
       </ul>
     </div>
 
-    <div class="seg unit-seg" role="radiogroup" aria-label="Units">
-      <label><input type="radio" name="unit" value="ha" checked><span>t / ha</span></label>
-      <label><input type="radio" name="unit" value="acre"><span>kg / acre</span></label>
+    <div class="seg unit-seg expert" role="radiogroup" aria-label="Units">
+      <label><input type="radio" name="unit" value="ha" checked><span data-i18n="unit.ha">t / ha</span></label>
+      <label><input type="radio" name="unit" value="acre"><span data-i18n="unit.acre">kg / acre</span></label>
+      <label><input type="radio" name="unit" value="maund"><span data-i18n="unit.maund">maund / acre</span></label>
+    </div>
+
+    <div class="farm-tools farmer-only">
+      <button type="button" class="tool-btn" id="size-btn">
+        <span class="tool-icon" aria-hidden="true">A<small>A</small></span><span data-i18n="tool.size">Text size</span>
+      </button>
+      <button type="button" class="tool-btn" id="sound-btn" aria-pressed="false" hidden>
+        <svg class="tool-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" class="waves"/></svg>
+        <span id="sound-label" data-i18n="tool.sound_off">Read aloud</span>
+      </button>
+    </div>
+
+    <div class="seg lang-seg" role="radiogroup" data-i18n-aria="lang.label" aria-label="Language">
+      <label><input type="radio" name="lang" value="en" checked><span>English</span></label>
+      <label><input type="radio" name="lang" value="ur"><span lang="ur">اردو</span></label>
     </div>
   </div>
 </header>
 
-<!-- ===================================================== PREDICT ===== -->
-<div class="view" id="view-predict">
+<!-- ===================================================== FARMER MODE ===== -->
+<div class="view farmer" id="view-farmer">
+  <main class="fm-wrap">
+
+    <!-- start -->
+    <section class="fm-screen fm-start" id="fm-start">
+      <div class="fs-lang" role="group" data-i18n-aria="lang.label">
+        <button type="button" class="fs-lang-btn" data-lang="ur" lang="ur"><span class="fs-lang-mark" aria-hidden="true">ا</span>اردو</button>
+        <button type="button" class="fs-lang-btn" data-lang="en"><span class="fs-lang-mark" aria-hidden="true">A</span>English</button>
+      </div>
+
+      <h1 class="fs-title" tabindex="-1" data-i18n="fs.title">How much will my crop give?</h1>
+      <p class="fs-tap"><span class="fs-hand"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3.5-2.5 6.5-6 6.5h-1c-2.2 0-3.6-1-4.8-2.8L4.6 14.4a1.5 1.5 0 0 1 2.4-1.8L9 15"/></svg></span> <span data-i18n="fs.tap">Tap a picture to start</span></p>
+
+      <div class="fs-choices">
+        <button type="button" class="fs-choice" data-path="farm">
+          <svg class="fs-pic" viewBox="0 0 120 90" aria-hidden="true">
+            <rect x="0" y="70" width="120" height="20" rx="4" class="soil"/>
+            <g class="stalks"><path d="M20 72V30M38 72V22M56 72V28M74 72V20M92 72V26"/></g>
+            <g class="ears"><ellipse cx="20" cy="24" rx="5" ry="11"/><ellipse cx="38" cy="16" rx="5" ry="11"/><ellipse cx="56" cy="22" rx="5" ry="11"/><ellipse cx="74" cy="14" rx="5" ry="11"/><ellipse cx="92" cy="20" rx="5" ry="11"/></g>
+          </svg>
+          <span class="fs-choice-text"><b data-i18n="fs.farm">I have a crop</b><span data-i18n="fs.farm_sub"></span></span>
+          <span class="fs-go"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+        </button>
+        <button type="button" class="fs-choice new" data-path="new">
+          <svg class="fs-pic" viewBox="0 0 120 90" aria-hidden="true">
+            <rect x="0" y="70" width="120" height="20" rx="4" class="soil"/>
+            <path d="M48 72V44" class="stem"/><path d="M48 52c-12 0-18-7-18-18 12 0 18 7 18 18zM48 46c0-12 7-18 18-18 0 11-6 18-18 18z" class="leaf"/>
+            <circle cx="92" cy="30" r="20" class="bubble"/><text x="92" y="40" text-anchor="middle" class="q">?</text>
+          </svg>
+          <span class="fs-choice-text"><b data-i18n="fs.new">Help me choose a crop</b><span data-i18n="fs.new_sub"></span></span>
+          <span class="fs-go"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+        </button>
+      </div>
+
+      <ol class="fs-how" aria-hidden="true">
+        <li><span class="fs-how-n">1</span><span class="fs-how-pic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3.5-2.5 6.5-6 6.5h-1c-2.2 0-3.6-1-4.8-2.8L4.6 14.4a1.5 1.5 0 0 1 2.4-1.8L9 15"/></svg></span><span data-i18n="fs.how1">Tap pictures</span></li>
+        <li><span class="fs-how-n">2</span><span class="fs-how-pic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V7"/><path d="M12 10c-2-1-3-3-3-5 2 1 3 3 3 5zM12 10c2-1 3-3 3-5-2 1-3 3-3 5zM12 14c-2-1-3-3-3-5 2 1 3 3 3 5zM12 14c2-1 3-3 3-5-2 1-3 3-3 5zM12 18c-2-1-3-3-3-5 2 1 3 3 3 5zM12 18c2-1 3-3 3-5-2 1-3 3-3 5z"/></svg></span><span data-i18n="fs.how2">See your harvest</span></li>
+        <li><span class="fs-how-n">3</span><span class="fs-how-pic"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><span data-i18n="fs.how3">Get advice</span></li>
+      </ol>
+
+      <button type="button" class="fs-expert" data-view-link="predict" data-i18n="fs.expert">For experts and students: detailed view</button>
+    </section>
+
+    <!-- one question -->
+    <section class="fm-screen fm-step" id="fm-step" hidden>
+      <div class="fq-top">
+        <button type="button" class="fq-back" id="fm-back"><span class="fq-arrow" aria-hidden="true">←</span><span data-i18n="fm.back">Back</span></button>
+        <div class="fq-progress" aria-hidden="true"><div class="fq-dots" id="fm-dots"></div><span id="fm-count"></span></div>
+      </div>
+      <div class="fq-answers" id="fm-answers" data-i18n-aria="fm.answers"></div>
+      <div class="fq-head">
+        <h2 id="fm-question" tabindex="-1"></h2>
+        <button type="button" class="say-btn" data-speak="step" hidden data-i18n-aria="fm.listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+      </div>
+      <p class="fq-help" id="fm-help"></p>
+      <div class="fq-options" id="fm-options" role="radiogroup" aria-labelledby="fm-question"></div>
+      <button type="button" class="fq-unknown" id="fm-unknown" hidden><span class="fq-unknown-mark" aria-hidden="true">?</span><span data-i18n="fm.dontknow">I don’t know</span></button>
+    </section>
+
+    <section class="fm-screen fm-loading" id="fm-loading" hidden>
+      <div class="fl-sprout" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p data-i18n="fm.loading" role="status">Working it out…</p>
+    </section>
+
+    <section class="fm-screen fm-result" id="fm-result" hidden></section>
+    <section class="fm-screen fm-crops" id="fm-crops" hidden></section>
+  </main>
+</div>
+
+<!-- ===================================================== DETAILED (PREDICT) ===== -->
+<div class="view" id="view-predict" hidden>
   <aside class="rail">
     <form id="farm-form" novalidate autocomplete="off">
       <div class="rail-head">
-        <h2>Your farm</h2>
+        <h2 data-i18n="rail.title">Your farm</h2>
         <div>
-          <button type="button" class="link-btn" id="sample-btn">Try a sample farm</button>
-          <button type="button" class="link-btn quiet" id="reset-btn">Reset</button>
+          <button type="button" class="link-btn" id="sample-btn" data-i18n="sample">Try a sample farm</button>
+          <button type="button" class="link-btn quiet" id="reset-btn" data-i18n="reset">Reset</button>
         </div>
       </div>
 
       <fieldset class="group">
-        <legend class="label">Crop</legend>
+        <legend class="label" data-i18n="f.crop">Crop</legend>
         <div class="crops">
           {% for c in options['Crop'] %}
           <label class="crop">
             <input type="radio" name="Crop" value="{{ c }}">
-            <span class="crop-tile"><svg class="icon" data-crop="{{ c }}" viewBox="0 0 24 24" aria-hidden="true"></svg>{{ c }}</span>
+            <span class="crop-tile"><svg class="icon" data-crop="{{ c }}" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-i18n-name="{{ c }}">{{ c }}</span></span>
           </label>
           {% endfor %}
         </div>
       </fieldset>
 
       <div class="group">
-        <div class="label">Location</div>
+        <div class="label" data-i18n="f.location">Location</div>
         <div class="row2">
           <label class="select">
-            <span class="sr-only">Country</span>
+            <span class="sr-only" data-i18n="f.country">Country</span>
             <select name="Country">
-              <option value="" selected disabled>Country</option>
-              {% for c in options['Country'] %}<option>{{ c }}</option>{% endfor %}
+              <option value="" selected disabled data-i18n="f.country">Country</option>
+              {% for c in options['Country'] %}<option value="{{ c }}" data-i18n-name="{{ c }}">{{ c }}</option>{% endfor %}
             </select>
           </label>
           <div class="seg region" role="radiogroup" aria-label="Region">
             {% for r in options['Region'] %}
-            <label title="{{ r }}"><input type="radio" name="Region" value="{{ r }}"><span>{{ r[0] }}</span></label>
+            <label title="{{ r }}"><input type="radio" name="Region" value="{{ r }}"><span data-region="{{ r }}">{{ r[0] }}</span></label>
             {% endfor %}
           </div>
         </div>
@@ -96,69 +183,69 @@
 
       <div class="group row3">
         <label class="field">
-          <span class="label">Season</span>
-          <span class="input"><input type="number" name="Year" min="{{ ranges['Year'][0] }}" max="{{ ranges['Year'][1] }}" step="1" value="{{ this_year }}"><small>year</small></span>
+          <span class="label" data-i18n="f.season">Season</span>
+          <span class="input"><input type="number" name="Year" min="{{ ranges['Year'][0] }}" max="{{ ranges['Year'][1] }}" step="1" value="{{ this_year }}"><small data-i18n="f.year">year</small></span>
         </label>
         <label class="field">
-          <span class="label">Grows for</span>
-          <span class="input"><input type="number" name="Days_to_Harvest" min="{{ ranges['Days_to_Harvest'][0] }}" max="{{ ranges['Days_to_Harvest'][1] }}" step="1" placeholder="120"><small>days</small></span>
+          <span class="label" data-i18n="f.grows">Grows for</span>
+          <span class="input"><input type="number" name="Days_to_Harvest" min="{{ ranges['Days_to_Harvest'][0] }}" max="{{ ranges['Days_to_Harvest'][1] }}" step="1" placeholder="120"><small data-i18n="f.days">days</small></span>
         </label>
-        <label class="field" title="Your average yield over the last 5 years. Leave empty if unsure.">
-          <span class="label">Past yield</span>
-          <span class="input"><input type="number" name="Prev_5yr_Avg_Yield" min="0" max="25" step="0.1" placeholder="—"><small>t/ha</small></span>
+        <label class="field" data-i18n-title="f.past_title" title="Your average yield over the last 5 years. Leave empty if unsure.">
+          <span class="label" data-i18n="f.past">Past yield</span>
+          <span class="input"><input type="number" name="Prev_5yr_Avg_Yield" min="0" max="25" step="0.1" placeholder="—"><small data-i18n="u.short.ha">t/ha</small></span>
         </label>
       </div>
 
       <hr>
 
       <div class="group">
-        <div class="label"><span>Rainfall</span><output id="out-rain" class="val"></output></div>
-        <div class="range" id="range-rain"><span class="zone"></span>
-          <input type="range" name="Rainfall_mm" min="{{ sliders['Rainfall_mm']['min'] }}" max="{{ sliders['Rainfall_mm']['max'] }}" step="{{ sliders['Rainfall_mm']['step'] }}" value="600" aria-label="Rainfall in mm">
+        <div class="label"><span data-i18n="f.rain">Rainfall</span><output id="out-rain" class="val"></output></div>
+        <div class="range" id="range-rain" dir="ltr"><span class="zone"></span>
+          <input type="range" name="Rainfall_mm" min="{{ sliders['Rainfall_mm']['min'] }}" max="{{ sliders['Rainfall_mm']['max'] }}" step="{{ sliders['Rainfall_mm']['step'] }}" value="600" data-i18n-aria="f.rain" aria-label="Rainfall">
         </div>
-        <p class="hint" id="hint-rain">Total rain over the growing season</p>
+        <p class="hint" id="hint-rain" data-i18n="f.rain_hint">Total rain over the growing season</p>
       </div>
 
       <div class="group">
-        <div class="label"><span>Temperature</span><output id="out-temp" class="val"></output></div>
-        <div class="range" id="range-temp"><span class="zone"></span>
-          <input type="range" name="Temperature_Celsius" min="{{ sliders['Temperature_Celsius']['min'] }}" max="{{ sliders['Temperature_Celsius']['max'] }}" step="{{ sliders['Temperature_Celsius']['step'] }}" value="22" aria-label="Average temperature in °C">
+        <div class="label"><span data-i18n="f.temp">Temperature</span><output id="out-temp" class="val"></output></div>
+        <div class="range" id="range-temp" dir="ltr"><span class="zone"></span>
+          <input type="range" name="Temperature_Celsius" min="{{ sliders['Temperature_Celsius']['min'] }}" max="{{ sliders['Temperature_Celsius']['max'] }}" step="{{ sliders['Temperature_Celsius']['step'] }}" value="22" data-i18n-aria="f.temp" aria-label="Temperature">
         </div>
-        <p class="hint" id="hint-temp">Average over the growing season</p>
+        <p class="hint" id="hint-temp" data-i18n="f.temp_hint">Average over the growing season</p>
       </div>
 
       <div class="group">
-        <div class="label"><span>Soil pH</span><output id="out-ph" class="val"></output></div>
-        <div class="range ph" id="range-ph"><span class="zone"></span>
-          <input type="range" name="Soil_pH" min="{{ sliders['Soil_pH']['min'] }}" max="{{ sliders['Soil_pH']['max'] }}" step="{{ sliders['Soil_pH']['step'] }}" value="6.5" aria-label="Soil pH">
+        <div class="label"><span data-i18n="f.ph">Soil pH</span><output id="out-ph" class="val"></output></div>
+        <div class="range ph" id="range-ph" dir="ltr"><span class="zone"></span>
+          <input type="range" name="Soil_pH" min="{{ sliders['Soil_pH']['min'] }}" max="{{ sliders['Soil_pH']['max'] }}" step="{{ sliders['Soil_pH']['step'] }}" value="6.5" data-i18n-aria="f.ph" aria-label="Soil pH">
         </div>
       </div>
 
       <fieldset class="group">
-        <legend class="label">Soil</legend>
+        <legend class="label" data-i18n="f.soil">Soil</legend>
         <div class="chips">
-          {% for s in options['Soil_Type'] %}<label class="chip"><input type="radio" name="Soil_Type" value="{{ s }}"><span>{{ s }}</span></label>{% endfor %}
+          {% for s in options['Soil_Type'] %}<label class="chip"><input type="radio" name="Soil_Type" value="{{ s }}"><span data-i18n-name="{{ s }}">{{ s }}</span></label>{% endfor %}
         </div>
       </fieldset>
 
       <fieldset class="group">
-        <legend class="label">Usual weather</legend>
+        <legend class="label" data-i18n="f.weather">Usual weather</legend>
         <div class="chips">
-          {% for w in options['Weather_Condition'] %}<label class="chip"><input type="radio" name="Weather_Condition" value="{{ w }}"><span>{{ w }}</span></label>{% endfor %}
+          {% for w in options['Weather_Condition'] %}<label class="chip"><input type="radio" name="Weather_Condition" value="{{ w }}"><span data-i18n-name="{{ w }}">{{ w }}</span></label>{% endfor %}
         </div>
       </fieldset>
 
       <hr>
 
       <div class="group">
-        <div class="label"><span>Fertilizer</span><output id="out-fert" class="val"></output></div>
-        <div class="range" id="range-fert">
-          <input type="range" name="Fertilizer_kg_per_ha" min="{{ sliders['Fertilizer_kg_per_ha']['min'] }}" max="{{ sliders['Fertilizer_kg_per_ha']['max'] }}" step="{{ sliders['Fertilizer_kg_per_ha']['step'] }}" value="100" aria-label="Fertilizer in kg per hectare">
+        <div class="label"><span data-i18n="f.fert">Fertilizer</span><output id="out-fert" class="val"></output></div>
+        <div class="range" id="range-fert" dir="ltr">
+          <input type="range" name="Fertilizer_kg_per_ha" min="{{ sliders['Fertilizer_kg_per_ha']['min'] }}" max="{{ sliders['Fertilizer_kg_per_ha']['max'] }}" step="{{ sliders['Fertilizer_kg_per_ha']['step'] }}" value="100" data-i18n-aria="f.fert" aria-label="Fertilizer">
         </div>
       </div>
 
       <label class="toggle-row">
-        <span><span class="toggle-title">Irrigation</span><span class="hint">Canal, well, sprinkler or drip</span></span>
+        <span><span class="toggle-title" data-i18n="f.irr">Irrigation</span><span class="hint" data-i18n="f.irr_hint">Canal, well, sprinkler or drip</span></span>
         <input type="checkbox" name="Irrigation_Used" class="switch">
       </label>
 
@@ -171,10 +258,10 @@
       <svg class="crop-field" id="field" aria-hidden="true"></svg>
 
       <div class="hero-empty" id="hero-empty">
-        <p class="eyebrow">Predicted yield</p>
-        <h1>Tell us about your farm.</h1>
-        <p class="lead">Pick a crop, a location, the soil and the usual weather. Your expected harvest appears here and updates as you change things.</p>
-        <button type="button" class="ghost-btn" id="sample-btn-2">Try a sample farm</button>
+        <p class="eyebrow" data-i18n="hero.eyebrow">Predicted yield</p>
+        <h1 data-i18n="hero.title">Tell us about your farm.</h1>
+        <p class="lead" data-i18n="hero.lead"></p>
+        <button type="button" class="ghost-btn" id="sample-btn-2" data-i18n="sample">Try a sample farm</button>
       </div>
 
       <div class="hero-result" id="hero-result" hidden>
@@ -185,13 +272,13 @@
           <span class="fact" id="fact-likely"></span>
         </div>
         <div class="hero-actions">
-          <button type="button" class="link-btn" id="pin-btn">Pin to compare</button>
-          <button type="button" class="link-btn" id="report-btn">Save report</button>
+          <button type="button" class="link-btn" id="pin-btn" data-i18n="pin">Pin to compare</button>
+          <button type="button" class="link-btn" id="report-btn" data-i18n="report">Save report</button>
         </div>
       </div>
 
       <div class="potential" id="potential" hidden>
-        <p class="eyebrow" id="potential-label">With the changes below</p>
+        <p class="eyebrow" id="potential-label"></p>
         <div class="pot-value"><span id="pot-value" class="num">0.00</span> <small class="unit-short"></small></div>
         <p class="pot-gain" id="pot-gain"></p>
       </div>
@@ -200,31 +287,31 @@
     <section class="panels" id="panels" hidden>
       <article class="panel">
         <header>
-          <h3>What if?</h3>
-          <p class="sub">Yield as fertilizer changes. Drag the dot to try an amount.</p>
+          <h3 data-i18n="whatif.title">What if?</h3>
+          <p class="sub" data-i18n="whatif.sub"></p>
         </header>
-        <div class="legend"><span><i class="k-rain"></i>Rain-fed</span><span><i class="k-irr"></i>Irrigated</span></div>
-        <svg id="curve" class="curve" role="img" aria-label="Yield at different fertilizer amounts"></svg>
+        <div class="legend"><span><i class="k-rain"></i><span data-i18n="whatif.rain">Rain-fed</span></span><span><i class="k-irr"></i><span data-i18n="whatif.irr">Irrigated</span></span></div>
+        <svg id="curve" class="curve" role="img" dir="ltr" aria-label="Yield at different fertilizer amounts"></svg>
       </article>
 
       <article class="panel">
         <header>
-          <h3>Recommendations</h3>
-          <p class="sub">Switch each change on or off to see what it is worth.</p>
+          <h3 data-i18n="reco.title">Recommendations</h3>
+          <p class="sub" data-i18n="reco.sub"></p>
         </header>
         <ul id="reco-list" class="reco-list"></ul>
         <div class="reco-total">
-          <span>Yield with selected changes</span>
+          <span data-i18n="reco.total">Yield with selected changes</span>
           <b><span id="reco-total" class="num">0.00</span> <small class="unit-short"></small></b>
         </div>
-        <button type="button" class="ghost-btn wide" id="apply-btn">Apply to my farm</button>
+        <button type="button" class="ghost-btn wide" id="apply-btn" data-i18n="reco.apply">Apply to my farm</button>
         <ul id="tips" class="tips"></ul>
       </article>
 
       <article class="panel">
         <header>
-          <h3>Why this number?</h3>
-          <p class="sub" id="why-sub">What moves this farm up or down.</p>
+          <h3 data-i18n="why.title">Why this number?</h3>
+          <p class="sub" id="why-sub"></p>
         </header>
         <div id="why" class="why"></div>
         <p class="why-foot" id="why-foot"></p>
@@ -236,68 +323,59 @@
 <!-- ===================================================== COMPARE ===== -->
 <div class="view page" id="view-compare" hidden>
   <div class="page-head">
-    <h2>Compare farms</h2>
-    <p class="sub">Pin a prediction on the Predict tab to see farms side by side. Up to four.</p>
+    <h2 data-i18n="cmp.title">Compare farms</h2>
+    <p class="sub" data-i18n="cmp.sub"></p>
   </div>
-  <div id="compare-empty" class="empty-note">No farms pinned yet. Make a prediction, then press <b>Pin to compare</b>.</div>
+  <div id="compare-empty" class="empty-note" data-i18n="cmp.empty"></div>
   <div id="compare-grid" class="compare-grid"></div>
 </div>
 
 <!-- ===================================================== MODEL ===== -->
 <div class="view page" id="view-model" hidden>
   <div class="page-head">
-    <h2>The model</h2>
-    <p class="sub">Six regression models were trained on the same {{ '{:,}'.format(records) }} farm records (after cleaning), with the same 80 / 20 split. Accuracy is R² on the 20% test farms the models never saw.</p>
+    <h2 data-i18n="mt.title">The model</h2>
+    <p class="sub" data-i18n="mt.sub" data-vars='{"n": "{{ "{:,}".format(records) }}"}'></p>
   </div>
 
   <div class="model-table">
     <div class="mt-row mt-head">
-      <span>Model</span><span>Train vs test R²</span><span>Accuracy</span><span>Typical error</span><span>Fit</span><span></span>
+      <span data-i18n="mt.model">Model</span><span data-i18n="mt.bars">Train vs test R²</span><span data-i18n="mt.acc">Accuracy</span><span data-i18n="mt.err">Typical error</span><span data-i18n="mt.fit">Fit</span><span></span>
     </div>
     {% for m in models %}
     <div class="mt-row" data-model="{{ m.name }}">
-      <span class="mt-name">{{ m.name }}{% if m.best %} <em>best</em>{% endif %}</span>
-      <span class="mt-bars" title="Train {{ m.train_r2 }} · Test {{ m.test_r2 }}">
+      <span class="mt-name"><span dir="ltr">{{ m.name }}</span>{% if m.best %} <em data-i18n="model.best">best</em>{% endif %}</span>
+      <span class="mt-bars" dir="ltr" title="Train {{ m.train_r2 }} · Test {{ m.test_r2 }}">
         <span class="mt-bar train" style="width: {{ m.train_r2 * 100 }}%"></span>
         <span class="mt-bar test" style="width: {{ m.test_r2 * 100 }}%"></span>
       </span>
       <span class="num">{{ '%.1f' % m.accuracy }}%</span>
-      <span class="num">± {{ '%.2f' % m.mae }} t/ha</span>
-      <span class="mt-fit {{ 'good' if m.fit == 'Good fit' else 'under' }}">{{ m.fit }}</span>
+      <span class="num" dir="ltr">± {{ '%.2f' % m.mae }} t/ha</span>
+      <span class="mt-fit {{ 'good' if m.fit == 'Good fit' else 'under' }}" data-i18n="mt.{{ m.fit }}">{{ m.fit }}</span>
       <span><button type="button" class="link-btn use-model" data-model="{{ m.name }}" {{ 'disabled' if not m.available }}>Use</button></span>
     </div>
     {% endfor %}
-    <div class="mt-legend"><span><i class="train"></i>Training data</span><span><i class="test"></i>Test data</span></div>
+    <div class="mt-legend"><span><i class="train"></i><span data-i18n="mt.train">Training data</span></span><span><i class="test"></i><span data-i18n="mt.test">Test data</span></span></div>
   </div>
 
   <div class="notes">
-    <div>
-      <h4>Reading the table</h4>
-      <p>When the two bars of a model are close, it is not overfitting: it does as well on new farms as on the farms it learned from. <em>Typical error</em> is the average difference between the predicted and real yield (MAE).</p>
-    </div>
-    <div>
-      <h4>Why the tree models win</h4>
-      <p>Yield does not change in a straight line. Each crop has an ideal rainfall and temperature, and extra fertilizer helps less and less. Boosted trees (CatBoost, XGBoost) learn these curves; Linear Regression cannot.</p>
-    </div>
-    <div>
-      <h4>How “Why this number?” works</h4>
-      <p>For each detail of your farm, the app puts back the value of a typical farm of the same crop and country and sees how the prediction changes. It works the same way for all six models.</p>
-    </div>
+    <div><h4 data-i18n="mt.n1"></h4><p data-i18n="mt.p1"></p></div>
+    <div><h4 data-i18n="mt.n2"></h4><p data-i18n="mt.p2"></p></div>
+    <div><h4 data-i18n="mt.n3"></h4><p data-i18n="mt.p3"></p></div>
   </div>
 </div>
 
 <!-- Printable report (only visible when saving as PDF) -->
 <section id="report" class="report" aria-hidden="true">
-  <h1>Crop Yield Report</h1>
+  <h1 data-i18n="rep.title">Crop Yield Report</h1>
   <p id="report-date" class="report-meta"></p>
-  <h2>Farm details</h2>
+  <h2 data-i18n="rep.farm">Farm details</h2>
   <table id="report-farm"></table>
-  <h2>Predicted yield</h2>
+  <h2 data-i18n="rep.yield">Predicted yield</h2>
   <p id="report-yield" class="report-yield"></p>
   <p id="report-context"></p>
-  <h2>Recommendations</h2>
+  <h2 data-i18n="rep.reco">Recommendations</h2>
   <ul id="report-reco"></ul>
-  <h2>Good to know</h2>
+  <h2 data-i18n="rep.tips">Good to know</h2>
   <ul id="report-tips"></ul>
   <p class="report-note" id="report-note"></p>
 </section>
@@ -307,8 +385,11 @@
     cropInfo: {{ crop_info | tojson }},
     models: {{ models | tojson }},
     bestModel: {{ best_model | tojson }},
+    options: {{ options | tojson }},
   };
 </script>
+<script src="{{ url_for('static', filename='i18n.js') }}"></script>
 <script src="{{ url_for('static', filename='script.js') }}"></script>
+<script src="{{ url_for('static', filename='farmer.js') }}"></script>
 </body>
 </html>

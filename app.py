@@ -11,6 +11,9 @@ import numpy as np
 import pandas as pd
 from flask import Flask, jsonify, render_template, request
 
+import farmer_guide as fg
+from texts import name, tr
+
 app = Flask(__name__)
 
 # ---------------------------------------------------------------------------
@@ -27,9 +30,9 @@ def model_file(name):
 # All six models (saved by the final notebook). If the models/ folder is missing,
 # the app still works with the best model only.
 MODELS = {}
-for name in comparison['Model']:
-    if os.path.exists(model_file(name)):
-        MODELS[name] = joblib.load(model_file(name))
+for model_name in comparison['Model']:
+    if os.path.exists(model_file(model_name)):
+        MODELS[model_name] = joblib.load(model_file(model_name))
 if BEST_MODEL not in MODELS:
     MODELS[BEST_MODEL] = joblib.load('best_crop_yield_model.pkl')
 
@@ -241,7 +244,7 @@ def read_farm(data_in):
 # ---------------------------------------------------------------------------
 # Recommendations
 # ---------------------------------------------------------------------------
-def recommend(farm, current_yield, model_name):
+def recommend(farm, current_yield, model_name, lang='en'):
     """Try the things a farmer can change and find the plan with the best yield."""
     predict = lambda farms: predict_many(farms, model_name)
 
@@ -293,36 +296,34 @@ def recommend(farm, current_yield, model_name):
         changes['fert'] = {'Fertilizer_kg_per_ha': best_fert, 'Fertilizer_Used': 'Yes' if best_fert > 0 else 'No'}
         more = best_fert > current_fert
         items.append({'key': 'fert', 'change': True,
-                      'title': f'{"Increase" if more else "Reduce"} fertilizer to {best_fert:.0f} kg/ha',
-                      'detail': 'More than this adds very little.' if more
-                                else 'Using more barely raises the yield, so you save money.'})
+                      'title': tr(lang, 'fert_more_title' if more else 'fert_less_title', kg=f'{best_fert:.0f}'),
+                      'detail': tr(lang, 'fert_more_detail' if more else 'fert_less_detail')})
     else:
-        items.append({'key': 'fert', 'change': False, 'title': 'Fertilizer amount is about right',
-                      'detail': f'{current_fert:.0f} kg/ha is close to the best for this farm.'})
+        items.append({'key': 'fert', 'change': False, 'title': tr(lang, 'fert_ok_title'),
+                      'detail': tr(lang, 'fert_ok_detail', kg=f'{current_fert:.0f}')})
 
     # --- Irrigation
     if best_irr != farm['Irrigation_Used']:
         changes['irr'] = {'Irrigation_Used': best_irr}
-        items.append({'key': 'irr', 'change': True, 'title': 'Start irrigating',
-                      'detail': 'Rain alone is not enough. Water during dry spells.'})
+        items.append({'key': 'irr', 'change': True, 'title': tr(lang, 'irr_start_title'),
+                      'detail': tr(lang, 'irr_start_detail')})
     elif farm['Irrigation_Used'] == 'Yes':
-        items.append({'key': 'irr', 'change': False, 'title': 'Keep irrigating',
-                      'detail': 'It is clearly helping your yield.'})
+        items.append({'key': 'irr', 'change': False, 'title': tr(lang, 'irr_keep_title'),
+                      'detail': tr(lang, 'irr_keep_detail')})
     else:
-        items.append({'key': 'irr', 'change': False, 'title': 'Irrigation is not needed',
-                      'detail': 'Rainfall already covers what this crop needs.'})
+        items.append({'key': 'irr', 'change': False, 'title': tr(lang, 'irr_none_title'),
+                      'detail': tr(lang, 'irr_none_detail')})
 
     # --- Soil pH
     if best_ph != farm['Soil_pH']:
         changes['ph'] = {'Soil_pH': best_ph}
         acidic = farm['Soil_pH'] < 6.0
         items.append({'key': 'ph', 'change': True,
-                      'title': f'{"Raise" if acidic else "Lower"} soil pH to 6.5',
-                      'detail': 'Spread agricultural lime before planting.' if acidic
-                                else 'Add compost, manure or sulphur.'})
+                      'title': tr(lang, 'ph_raise_title' if acidic else 'ph_lower_title'),
+                      'detail': tr(lang, 'ph_raise_detail' if acidic else 'ph_lower_detail')})
     elif 6.0 <= farm['Soil_pH'] <= 7.0:
-        items.append({'key': 'ph', 'change': False, 'title': 'Soil pH is in the ideal range',
-                      'detail': f'pH {farm["Soil_pH"]:g} suits most crops.'})
+        items.append({'key': 'ph', 'change': False, 'title': tr(lang, 'ph_ok_title'),
+                      'detail': tr(lang, 'ph_ok_detail', ph=f'{farm["Soil_pH"]:g}')})
 
     # Yield for every combination of the suggested changes (for the on/off switches)
     keys = list(changes)
@@ -343,7 +344,7 @@ def recommend(farm, current_yield, model_name):
     all_keys = ','.join(keys)
     return {
         'items': items,
-        'tips': climate_tips(farm),
+        'tips': climate_tips(farm, lang),
         'plan': {k: v for c in changes.values() for k, v in c.items()},
         'combos': combos,
         'yield': combos[all_keys],
@@ -351,57 +352,56 @@ def recommend(farm, current_yield, model_name):
     }
 
 
-def climate_tips(farm):
+def climate_tips(farm, lang='en'):
     """Simple advice about rainfall and temperature compared to what the crop prefers."""
     crop = farm['Crop']
+    crop_name = name(lang, crop) if lang != 'en' else crop.lower()
     need = CROP_NEEDS[crop]
     tips = []
     rain, temp = farm['Rainfall_mm'], farm['Temperature_Celsius']
 
     if rain > need['water'] * 1.6:
-        tips.append(f'Rainfall is well above what {crop.lower()} needs (about {need["water"]} mm). '
-                    'Keep fields well drained.')
+        tips.append(tr(lang, 'rain_high', crop=crop_name, mm=need['water']))
     elif rain < need['water'] * 0.6:
-        tips.append(f'Rainfall is low for {crop.lower()} (it needs about {need["water"]} mm). '
-                    + ('Irrigation is important here.' if farm['Irrigation_Used'] == 'No'
-                       else 'Keep irrigating during dry spells.'))
+        tips.append(tr(lang, 'rain_low', crop=crop_name, mm=need['water']) + ' '
+                    + tr(lang, 'rain_low_irr_no' if farm['Irrigation_Used'] == 'No' else 'rain_low_irr_yes'))
 
     if temp > need['temp'] + 5:
-        tips.append(f'It is hotter than {crop.lower()} prefers (about {need["temp"]} °C). '
-                    'Earlier sowing or a heat-tolerant variety can help.')
+        tips.append(tr(lang, 'too_hot', crop=crop_name, temp=need['temp']))
     elif temp < need['temp'] - 5:
-        tips.append(f'It is cooler than {crop.lower()} prefers (about {need["temp"]} °C). '
-                    'Later sowing or a cold-tolerant variety can help.')
+        tips.append(tr(lang, 'too_cold', crop=crop_name, temp=need['temp']))
     return tips
 
 
 # ---------------------------------------------------------------------------
 # "Why this number?"
 # ---------------------------------------------------------------------------
-def explain(farm, prediction, model_name):
+def explain(farm, prediction, model_name, lang='en'):
     """How much each detail moves the yield compared with a typical farm of this crop and country.
 
     For each detail we put the typical value back (keeping everything else as it is)
     and see how the prediction changes. Works the same way for all six models.
     """
     typical = TYPICAL[(farm['Crop'], farm['Country'])]
+    L = lambda key, **v: tr(lang, key, **v)
     tests = [
-        ('Rainfall_mm', f'Rainfall · {farm["Rainfall_mm"]:.0f} mm', {'Rainfall_mm': typical['Rainfall_mm']}),
-        ('Temperature_Celsius', f'Temperature · {farm["Temperature_Celsius"]:g} °C',
+        ('Rainfall_mm', L('why_rain', mm=f'{farm["Rainfall_mm"]:.0f}'), {'Rainfall_mm': typical['Rainfall_mm']}),
+        ('Temperature_Celsius', L('why_temp', t=f'{farm["Temperature_Celsius"]:g}'),
          {'Temperature_Celsius': typical['Temperature_Celsius']}),
-        ('Irrigation_Used', 'Irrigated' if farm['Irrigation_Used'] == 'Yes' else 'No irrigation',
+        ('Irrigation_Used', L('why_irr_yes' if farm['Irrigation_Used'] == 'Yes' else 'why_irr_no'),
          {'Irrigation_Used': typical['Irrigation_Used']}),
-        ('Fertilizer', f'Fertilizer · {farm["Fertilizer_kg_per_ha"]:.0f} kg/ha',
+        ('Fertilizer', L('why_fert', kg=f'{farm["Fertilizer_kg_per_ha"]:.0f}'),
          {'Fertilizer_kg_per_ha': typical['Fertilizer_kg_per_ha'], 'Fertilizer_Used': typical['Fertilizer_Used']}),
-        ('Soil_pH', f'Soil pH · {farm["Soil_pH"]:g}', {'Soil_pH': typical['Soil_pH']}),
-        ('Soil_Type', f'{farm["Soil_Type"]} soil', {'Soil_Type': typical['Soil_Type']}),
-        ('Weather_Condition', f'{farm["Weather_Condition"]} season', {'Weather_Condition': typical['Weather_Condition']}),
-        ('Region', f'{farm["Region"]} region', {'Region': typical['Region']}),
-        ('Days_to_Harvest', f'{farm["Days_to_Harvest"]:.0f} days to harvest',
+        ('Soil_pH', L('why_ph', ph=f'{farm["Soil_pH"]:g}'), {'Soil_pH': typical['Soil_pH']}),
+        ('Soil_Type', L('why_soil', soil=name(lang, farm['Soil_Type'])), {'Soil_Type': typical['Soil_Type']}),
+        ('Weather_Condition', L('why_weather', w=name(lang, farm['Weather_Condition'])),
+         {'Weather_Condition': typical['Weather_Condition']}),
+        ('Region', L('why_region', r=name(lang, farm['Region'])), {'Region': typical['Region']}),
+        ('Days_to_Harvest', L('why_days', d=f'{farm["Days_to_Harvest"]:.0f}'),
          {'Days_to_Harvest': typical['Days_to_Harvest']}),
-        ('Prev_5yr_Avg_Yield', f'Past yield · {farm["Prev_5yr_Avg_Yield"]:.1f} t',
+        ('Prev_5yr_Avg_Yield', L('why_past', y=f'{farm["Prev_5yr_Avg_Yield"]:.1f}'),
          {'Prev_5yr_Avg_Yield': typical['Prev_5yr_Avg_Yield']}),
-        ('Year', f'Season {farm["Year"]:.0f}', {'Year': typical['Year']}),
+        ('Year', L('why_year', y=f'{farm["Year"]:.0f}'), {'Year': typical['Year']}),
     ]
     farms = [dict(farm, **change) for _, _, change in tests] + [typical]
     results = predict_many(farms, model_name)
@@ -425,6 +425,7 @@ def home():
 @app.route('/api/predict', methods=['POST'])
 def api_predict():
     body = request.get_json(silent=True) or {}
+    lang = 'ur' if body.get('lang') == 'ur' else 'en'
     model_name = body.get('model') if body.get('model') in MODELS else BEST_MODEL
     farm, errors = read_farm(body)
     if errors:
@@ -447,10 +448,102 @@ def api_predict():
         'average': None if average is None else float(average),
         'range': CROP_INFO[farm['Crop']]['range'],
         'curve': {'fert': amounts, 'No': values[:len(amounts)], 'Yes': values[len(amounts):]},
-        'why': explain(farm, prediction, model_name),
-        'recommendation': recommend(farm, prediction, model_name),
+        'why': explain(farm, prediction, model_name, lang),
+        'recommendation': recommend(farm, prediction, model_name, lang),
         'farm': farm,
     })
+
+
+# ---------------------------------------------------------------------------
+# Farmer mode: simple answers in, advice in maunds per acre and bags per acre out
+# ---------------------------------------------------------------------------
+RAIN_LEVELS = {'low': 0.5, 'normal': 1.0, 'high': 1.7}       # times the usual rain for this crop and country
+HEAT_LEVELS = {'cool': -5, 'normal': 0, 'hot': 5}            # °C added to the usual temperature
+RAIN_WEATHER = {'low': 'Sunny', 'high': 'Rainy'}
+
+
+def clamp(col, value):
+    low, high = RANGES[col]
+    return float(min(max(value, low), high))
+
+
+def farm_from_answers(answers, crop):
+    """Build a full farm from the few simple answers; anything not answered is typical for the area."""
+    country = answers.get('Country') if answers.get('Country') in OPTIONS['Country'] else 'Pakistan'
+    farm = dict(TYPICAL[(crop, country)])
+    farm['Year'] = float(min(date.today().year, RANGES['Year'][1]))
+    farm['Prev_5yr_Avg_Yield'] = float(crop_country_prev.get((crop, country), farm['Prev_5yr_Avg_Yield']))
+
+    if answers.get('Region') in OPTIONS['Region']:
+        farm['Region'] = answers['Region']
+    if answers.get('Soil_Type') in OPTIONS['Soil_Type']:
+        farm['Soil_Type'] = answers['Soil_Type']
+    if answers.get('Irrigation_Used') in ('Yes', 'No'):
+        farm['Irrigation_Used'] = answers['Irrigation_Used']
+    rain = answers.get('rain')
+    if rain in RAIN_LEVELS:
+        farm['Rainfall_mm'] = clamp('Rainfall_mm', farm['Rainfall_mm'] * RAIN_LEVELS[rain])
+        if rain in RAIN_WEATHER:
+            farm['Weather_Condition'] = RAIN_WEATHER[rain]
+    heat = answers.get('heat')
+    if heat in HEAT_LEVELS:
+        farm['Temperature_Celsius'] = clamp('Temperature_Celsius', farm['Temperature_Celsius'] + HEAT_LEVELS[heat])
+    fert_known = False
+    try:
+        bags = float(answers.get('bags'))
+        farm['Fertilizer_kg_per_ha'] = clamp('Fertilizer_kg_per_ha', fg.kg_per_ha_from_bags(bags))
+        fert_known = True
+    except (TypeError, ValueError):
+        pass
+    farm['Fertilizer_Used'] = 'Yes' if farm['Fertilizer_kg_per_ha'] > 0 else 'No'
+    return farm, fert_known
+
+
+@app.route('/api/farmer', methods=['POST'])
+def api_farmer():
+    """Predicted harvest and the Kisan guide for one crop."""
+    body = request.get_json(silent=True) or {}
+    lang = 'ur' if body.get('lang') == 'ur' else 'en'
+    crop = body.get('Crop')
+    if crop not in OPTIONS['Crop']:
+        return jsonify({'errors': ['Please choose a crop.']}), 400
+
+    farm, fert_known = farm_from_answers(body, crop)
+    prediction = predict_many([farm], BEST_MODEL)[0]
+    reco = recommend(farm, prediction, BEST_MODEL, lang)
+    average = crop_country_avg.get((crop, farm['Country']))
+    return jsonify({
+        'crop': crop,
+        'country': farm['Country'],
+        'maunds': fg.maunds_per_acre(prediction),
+        'likely': [fg.maunds_per_acre(max(prediction - RMSE[BEST_MODEL], 0)),
+                   fg.maunds_per_acre(prediction + RMSE[BEST_MODEL])],
+        'average': None if average is None else fg.maunds_per_acre(float(average)),
+        'potential': fg.maunds_per_acre(reco['yield']),
+        'season': fg.season(lang, crop),
+        'guide': fg.build_guide(lang, farm, prediction, reco, CROP_NEEDS, ph_known=False, fert_known=fert_known),
+        'farm': farm,
+    })
+
+
+@app.route('/api/crops', methods=['POST'])
+def api_crops():
+    """For new farmers: the expected harvest of every crop on this land, best first."""
+    body = request.get_json(silent=True) or {}
+    lang = 'ur' if body.get('lang') == 'ur' else 'en'
+    farms = [farm_from_answers(body, crop)[0] for crop in OPTIONS['Crop']]
+    predictions = predict_many(farms, BEST_MODEL)
+    rows = []
+    for crop, farm, p in zip(OPTIONS['Crop'], farms, predictions):
+        average = crop_country_avg.get((crop, farm['Country']))
+        # how this land compares with the usual harvest of this crop in the country (1.0 = usual)
+        score = p / float(average) if average else 1.0
+        rows.append({'crop': crop, 'maunds': fg.maunds_per_acre(p), 'season': fg.season(lang, crop),
+                     'average': None if average is None else fg.maunds_per_acre(float(average)),
+                     'score': round(score, 2)})
+    # maunds of different crops are not worth the same, so rank by how well each crop suits this land
+    rows.sort(key=lambda r: -r['score'])
+    return jsonify({'crops': rows})
 
 
 @app.route('/api/sample')

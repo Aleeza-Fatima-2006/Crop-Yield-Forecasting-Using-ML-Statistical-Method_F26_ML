@@ -12,7 +12,7 @@ const REQUIRED = { Crop: 'crop', Country: 'country', Region: 'region', Soil_Type
 
 const state = {
   model: models.some(m => m.name === localStorage.getItem('model') && m.available) ? localStorage.getItem('model') : bestModel,
-  unit: localStorage.getItem('unit') === 'acre' ? 'acre' : 'ha',
+  unit: ['acre', 'maund'].includes(localStorage.getItem('unit')) ? localStorage.getItem('unit') : 'ha',
   result: null,
   touched: new Set(),
   recoOn: {},
@@ -24,10 +24,13 @@ const state = {
 // Units
 // =========================================================
 const KG_ACRE_PER_T_HA = 1000 / 2.471;
-const fmt = t => state.unit === 'ha' ? t.toFixed(2) : Math.round(t * KG_ACRE_PER_T_HA).toLocaleString('en');
-const fmtSigned = t => (t >= 0 ? '+' : '−') + fmt(Math.abs(t));
-const unitShort = () => state.unit === 'ha' ? 't/ha' : 'kg/acre';
-const unitLong = () => state.unit === 'ha' ? 'tons / hectare' : 'kg / acre';
+const KG_PER_MAUND = 40;
+const fmt = v => state.unit === 'ha' ? v.toFixed(2)
+  : state.unit === 'maund' ? (v * KG_ACRE_PER_T_HA / KG_PER_MAUND).toFixed(1)
+  : Math.round(v * KG_ACRE_PER_T_HA).toLocaleString('en');
+const fmtSigned = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v));
+const unitShort = () => t('u.short.' + state.unit);
+const unitLong = () => t('u.long.' + state.unit);
 
 function applyUnitLabels() {
   $$('.unit-short').forEach(el => { el.textContent = unitShort(); });
@@ -74,23 +77,25 @@ function readFarm() {
     Temperature_Celsius: val('Temperature_Celsius'), Fertilizer_kg_per_ha: val('Fertilizer_kg_per_ha'),
     Days_to_Harvest: val('Days_to_Harvest'), Prev_5yr_Avg_Yield: val('Prev_5yr_Avg_Yield'),
     model: state.model,
+    lang: LANG,
   };
 }
 
 const missing = () => Object.keys(REQUIRED).filter(name => !val(name));
 
 function listWords(words) {
-  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+  const comma = LANG === 'ur' ? '، ' : ', ';
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(comma)} ${t('and')} ${words.at(-1)}`;
 }
 
 // =========================================================
 // Sliders: fill, value, good zone, hint
 // =========================================================
 const SLIDERS = {
-  Rainfall_mm:          { out: '#out-rain', show: v => `${Math.round(v).toLocaleString('en')} mm` },
+  Rainfall_mm:          { out: '#out-rain', show: v => `${Math.round(v).toLocaleString('en')} ${t('mm')}` },
   Temperature_Celsius:  { out: '#out-temp', show: v => `${(+v).toFixed(1).replace('.0', '')} °C` },
-  Soil_pH:              { out: '#out-ph',   show: v => `${(+v).toFixed(1)} · ${v < 6 ? 'acidic' : v > 7.3 ? 'alkaline' : 'neutral'}` },
-  Fertilizer_kg_per_ha: { out: '#out-fert', show: v => +v === 0 ? 'None' : `${v} kg/ha` },
+  Soil_pH:              { out: '#out-ph',   show: v => `${(+v).toFixed(1)} · ${t(v < 6 ? 'ph.acidic' : v > 7.3 ? 'ph.alkaline' : 'ph.neutral')}` },
+  Fertilizer_kg_per_ha: { out: '#out-fert', show: v => +v === 0 ? t('f.none') : `${v} ${t('kgha')}` },
 };
 
 function pct(input, v = +input.value) {
@@ -109,9 +114,9 @@ function updateSliders() {
   setZone('#range-temp', 'Temperature_Celsius', info && info.temp_zone);
   setZone('#range-ph', 'Soil_pH', [6, 7]);
 
-  const name = (crop() || '').toLowerCase();
-  setHint('#hint-rain', 'Rainfall_mm', info && info.rain_zone, 'Total rain over the growing season', z => `${name} likes about ${z[0]}–${z[1]} mm`);
-  setHint('#hint-temp', 'Temperature_Celsius', info && info.temp_zone, 'Average over the growing season', z => `${name} likes about ${z[0]}–${z[1]} °C`);
+  const name = LANG === 'ur' ? nm(crop()) : (crop() || '').toLowerCase();
+  setHint('#hint-rain', 'Rainfall_mm', info && info.rain_zone, t('f.rain_hint'), z => t('hint.rain', { crop: name, a: z[0], b: z[1] }));
+  setHint('#hint-temp', 'Temperature_Celsius', info && info.temp_zone, t('f.temp_hint'), z => t('hint.temp', { crop: name, a: z[0], b: z[1] }));
 }
 
 function setZone(sel, name, zone) {
@@ -127,7 +132,7 @@ function setHint(sel, name, zone, fallback, describe) {
   if (!zone) { el.textContent = fallback; return; }
   const v = +form.elements[name].value;
   const [word, cls] = v < zone[0] ? ['Low', 'low'] : v > zone[1] ? ['High', 'high'] : ['Good', 'ok'];
-  el.innerHTML = `<b class="${cls}">${word}</b> · ${describe(zone)}`;
+  el.innerHTML = `<b class="${cls}">${t('hint.' + word)}</b> · ${describe(zone)}`;
 }
 
 // When a crop is picked, untouched fields take typical values for that crop
@@ -146,7 +151,7 @@ function applyCropDefaults() {
 // =========================================================
 function setStatus(kind, text) {
   const el = $('#status');
-  el.className = `status ${kind}`;
+  el.className = `status expert ${kind}`;
   $('span', el).textContent = text;
 }
 
@@ -168,14 +173,13 @@ function checkNumbers() {
     const box = input.closest('.input');
     box.classList.remove('invalid');
     if (input.value === '') {
-      if (name !== 'Prev_5yr_Avg_Yield') { box.classList.add('invalid'); problems.push(`Please enter the ${name === 'Year' ? 'season year' : 'days to harvest'}.`); }
+      if (name !== 'Prev_5yr_Avg_Yield') { box.classList.add('invalid'); problems.push(t(name === 'Year' ? 'err.year' : 'err.days')); }
       continue;
     }
     const v = +input.value;
     if (Number.isNaN(v) || v < +input.min || v > +input.max) {
       box.classList.add('invalid');
-      const label = { Year: 'Season year', Days_to_Harvest: 'Days to harvest', Prev_5yr_Avg_Yield: 'Past yield' }[name];
-      problems.push(`${label} must be between ${input.min} and ${input.max}.`);
+      problems.push(t('err.range', { label: t('err.' + name), min: input.min, max: input.max }));
     }
   }
   return problems;
@@ -194,16 +198,16 @@ function schedule(delay = 200) {
 async function predict() {
   const miss = missing();
   if (miss.length) {
-    setStatus('', `Choose the ${listWords(miss.map(m => REQUIRED[m]))} to begin`);
+    setStatus('', t('status.choose', { list: listWords(miss.map(m => t('req.' + m))) }));
     return;
   }
   const problems = checkNumbers();
-  if (problems.length) { showErrors(problems); setStatus('', 'Check the highlighted details'); return; }
+  if (problems.length) { showErrors(problems); setStatus('', t('status.check')); return; }
 
   if (controller) controller.abort();
   controller = new AbortController();
   const id = ++requestId;
-  setStatus('busy', 'Updating…');
+  setStatus('busy', t('status.busy'));
 
   try {
     const response = await fetch('/api/predict', {
@@ -215,17 +219,17 @@ async function predict() {
     const result = await response.json();
     if (id !== requestId) return;
     if (!response.ok) {
-      showErrors(result.errors || ['Something went wrong.']);
-      setStatus('', 'Check the highlighted details');
+      showErrors(result.errors || [t('err.generic')]);
+      setStatus('', t('status.check'));
       return;
     }
     clearErrors();
     render(result);
-    setStatus('live', 'Live');
+    setStatus('live', t('status.live'));
   } catch (err) {
     if (err.name === 'AbortError') return;
-    showErrors(['Could not reach the server. Is app.py running?']);
-    setStatus('', 'Offline');
+    showErrors([t('err.server')]);
+    setStatus('', t('status.offline'));
   }
 }
 
@@ -247,19 +251,20 @@ function render(result, { quiet = false } = {}) {
 
   $('#hero-empty').hidden = true;
   $('#hero-result').hidden = false;
-  $('#hero-eyebrow').textContent = `Predicted yield · ${f.Crop} · ${f.Country}, ${f.Region}`;
+  $('#hero-eyebrow').textContent = t('hero.result', { crop: nm(f.Crop), country: nm(f.Country), region: nm(f.Region) });
   tween($('#big-value'), result.prediction);
 
   const avgFact = $('#fact-avg');
   if (result.average) {
     const diff = ((result.prediction - result.average) / result.average) * 100;
-    const word = Math.abs(diff) < 1 ? 'Same as' : `${Math.abs(diff).toFixed(0)}% ${diff > 0 ? 'above' : 'below'}`;
-    avgFact.textContent = `${word} the ${f.Country} average for ${f.Crop.toLowerCase()} (${fmt(result.average)})`;
+    const key = Math.abs(diff) < 1 ? 'fact.same' : diff > 0 ? 'fact.above' : 'fact.below';
+    avgFact.textContent = t(key, { pct: Math.abs(diff).toFixed(0), country: nm(f.Country),
+                                   crop: LANG === 'ur' ? nm(f.Crop) : f.Crop.toLowerCase(), avg: fmt(result.average) });
     avgFact.className = `fact ${diff >= 1 ? 'up' : diff <= -1 ? 'down' : ''}`;
   } else {
     avgFact.textContent = '';
   }
-  $('#fact-likely').textContent = `Likely ${fmt(result.likely[0])} – ${fmt(result.likely[1])} ${unitShort()}`;
+  $('#fact-likely').textContent = t('fact.likely', { a: fmt(result.likely[0]), b: fmt(result.likely[1]), u: unitShort() });
 
   // show the panels first, so the chart can measure its width
   const panels = $('#panels');
@@ -273,7 +278,7 @@ function render(result, { quiet = false } = {}) {
   renderWhy(result);
   setFieldHeights();
   state.shown = true;
-  if (!quiet) $('#pin-btn').textContent = 'Pin to compare';
+  if (!quiet) $('#pin-btn').textContent = t('pin');
 }
 
 // Smoothly count a number to its new value (values are kept in t/ha)
@@ -315,7 +320,7 @@ function renderReco(reco) {
       <span></span>${TICK}
     </li>`).join('');
 
-  $('#tips').innerHTML = reco.tips.map(t => `<li>${t}</li>`).join('');
+  $('#tips').innerHTML = reco.tips.map(tip => `<li>${tip}</li>`).join('');
   updateRecoTotal();
 }
 
@@ -337,7 +342,7 @@ function updateRecoTotal() {
   pot.hidden = !hasChanges || gain < 0.05;
   const n = Object.values(state.recoOn).filter(Boolean).length;
   $('#potential-label').textContent = n === Object.keys(state.recoOn).length
-    ? `With ${n === 1 ? 'the change' : `all ${n} changes`}` : `With ${n} selected change${n === 1 ? '' : 's'}`;
+    ? (n === 1 ? t('pot.one') : t('pot.all', { n })) : (n === 1 ? t('pot.some1') : t('pot.some', { n }));
   tween($('#pot-value'), value);
   $('#pot-gain').textContent = `${fmtSigned(gain)} · ${gain >= 0 ? '+' : '−'}${Math.abs(gain / state.result.prediction * 100).toFixed(0)}%`;
   setFieldHeights();
@@ -447,9 +452,9 @@ function setFieldHeights() {
     m.style.transform = `translateY(${field.ground - t * perT}px)`;
     $('text', m).textContent = label;
   };
-  mark('avg', res.average, res.average ? `${res.farm.Country} average · ${fmt(res.average)}` : '');
+  mark('avg', res.average, res.average ? t('mark.avg', { country: nm(res.farm.Country), v: fmt(res.average) }) : '');
   const showPot = !$('#potential').hidden;
-  mark('pot', showPot ? potential : null, `With changes · ${fmt(potential)}`);
+  mark('pot', showPot ? potential : null, t('mark.pot', { v: fmt(potential) }));
 }
 
 new ResizeObserver(() => {
@@ -508,7 +513,7 @@ function renderCurve(result, noAnim = false) {
     html += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line-soft)"/>
              <text x="${L - 8}" y="${y(v) + 3.5}" text-anchor="end">${state.unit === 'ha' ? v : fmt(v)}</text>`;
   }
-  for (const f of [0, 100, 200, 300]) html += `<text x="${x(f)}" y="${H - 6}" text-anchor="${f === 300 ? 'end' : f === 0 ? 'start' : 'middle'}">${f} kg</text>`;
+  for (const f of [0, 100, 200, 300]) html += `<text x="${x(f)}" y="${H - 6}" text-anchor="${f === 300 ? 'end' : f === 0 ? 'start' : 'middle'}">${t('whatif.kg', { n: f })}</text>`;
 
   const line = (irr, color, delay) => `<path class="line${first ? ' draw' : ''}" pathLength="1" style="animation-delay:${delay}s" stroke="${color}" d="${smoothPath(c.fert.map((f, i) => [x(f), y(c[irr][i])]))}"/>`;
   html += line('No', 'var(--ink-2)', 0) + line('Yes', 'var(--water)', 0.15);
@@ -521,7 +526,7 @@ function renderCurve(result, noAnim = false) {
     const pv = valueAt(pf, pi);
     html += `<circle cx="${x(pf)}" cy="${y(pv)}" r="4.5" fill="var(--straw)"/>
              <circle cx="${x(pf)}" cy="${y(pv)}" r="10" fill="none" stroke="var(--straw)" opacity=".35"/>
-             <text x="${x(pf)}" y="${y(pv) - 15}" text-anchor="middle" style="fill:var(--straw);font-weight:500">Best · ${fmt(pv)}</text>`;
+             <text x="${x(pf)}" y="${y(pv) - 15}" text-anchor="middle" style="fill:var(--straw);font-weight:500">${t('whatif.best', { v: fmt(pv) })}</text>`;
   }
 
   html += `<g class="you"><line class="you-drop" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="2 4"/>
@@ -544,7 +549,7 @@ function placeYou(fert, irr, value) {
   label.setAttribute('x', right ? cx - 12 : cx + 12);
   label.setAttribute('y', cy + 20);
   label.setAttribute('text-anchor', right ? 'end' : 'start');
-  label.textContent = `You · ${fmt(value)}`;
+  label.textContent = t('whatif.you', { v: fmt(value) });
 }
 
 (() => {
@@ -584,10 +589,10 @@ const whyWidths = {};
 function renderWhy(result) {
   const { items, typical } = result.why;
   const f = result.farm;
-  $('#why-sub').textContent = `Compared with a typical ${f.Crop.toLowerCase()} farm in ${f.Country}.`;
+  $('#why-sub').textContent = t('why.sub', { crop: LANG === 'ur' ? nm(f.Crop) : f.Crop.toLowerCase(), country: nm(f.Country) });
   const box = $('#why');
   if (!items.length) {
-    box.innerHTML = '<p class="why-empty">This farm is very close to a typical one, so no single detail stands out.</p>';
+    box.innerHTML = `<p class="why-empty">${t('why.empty')}</p>`;
   } else {
     const maxAbs = Math.max(...items.map(i => Math.abs(i.effect)), 0.4);
     box.innerHTML = items.map(i => {
@@ -604,7 +609,7 @@ function renderWhy(result) {
       });
     }));
   }
-  $('#why-foot').innerHTML = `<span>Typical farm <b class="num">${fmt(typical)}</b></span><span>This farm <b class="num">${fmt(result.prediction)}</b></span>`;
+  $('#why-foot').innerHTML = `<span>${t('why.typical')} <b class="num">${fmt(typical)}</b></span><span>${t('why.this')} <b class="num">${fmt(result.prediction)}</b></span>`;
 }
 
 // =========================================================
@@ -619,7 +624,7 @@ function setModel(name) {
   $('#model-name').textContent = name;
   $$('li[role=option]', modelMenu).forEach(li => li.setAttribute('aria-selected', li.dataset.model === name));
   $$('.mt-row[data-model]').forEach(row => row.classList.toggle('current', row.dataset.model === name));
-  $$('.use-model').forEach(b => { b.textContent = b.dataset.model === name ? 'In use' : 'Use'; });
+  $$('.use-model').forEach(b => { b.textContent = t(b.dataset.model === name ? 'mt.inuse' : 'mt.use'); });
   if (state.result) schedule(0);
 }
 
@@ -650,13 +655,15 @@ $$('.use-model').forEach(b => b.addEventListener('click', () => { setModel(b.dat
 // Tabs
 // =========================================================
 function showView(view) {
-  $$('.tab').forEach(t => { const on = t.dataset.view === view; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
+  $$('.tab').forEach(tab => { const on = tab.dataset.view === view; tab.classList.toggle('on', on); tab.setAttribute('aria-selected', on); });
   $$('.view').forEach(v => { v.hidden = v.id !== `view-${view}`; });
+  document.body.classList.toggle('mode-farmer', view === 'farmer');
+  localStorage.setItem('view', view);
   if (view === 'compare') renderPins();
   if (view === 'predict' && state.result) requestAnimationFrame(() => renderCurve(state.result, true));
   window.scrollTo({ top: 0 });
 }
-$$('.tab').forEach(t => t.addEventListener('click', () => showView(t.dataset.view)));
+$$('.tab').forEach(tab => tab.addEventListener('click', () => showView(tab.dataset.view)));
 
 // =========================================================
 // Compare farms (pins are kept in the browser)
@@ -670,7 +677,7 @@ $('#pin-btn').addEventListener('click', () => {
   const pins = loadPins();
   pins.push({ id: Date.now(), model: r.model, prediction: r.prediction, farm: f });
   savePins(pins.slice(-4));
-  $('#pin-btn').textContent = 'Pinned ✓';
+  $('#pin-btn').textContent = t('pinned');
   renderPins();
 });
 
@@ -684,17 +691,17 @@ function renderPins() {
   $('#compare-grid').innerHTML = pins.map(p => {
     const f = p.farm;
     return `<article class="cmp">
-      <div class="cmp-top"><svg viewBox="0 0 24 24">${ICONS[f.Crop]}</svg><button class="remove" data-id="${p.id}" aria-label="Remove">×</button></div>
-      <h4>${f.Crop} · ${f.Country}</h4>
-      <p class="meta">${f.Region} region · ${p.model}</p>
+      <div class="cmp-top"><svg viewBox="0 0 24 24">${ICONS[f.Crop]}</svg><button class="remove" data-id="${p.id}" aria-label="${t('cmp.remove')}">×</button></div>
+      <h4>${nm(f.Crop)} · ${nm(f.Country)}</h4>
+      <p class="meta">${t('cmp.region', { r: nm(f.Region), m: p.model })}</p>
       <div class="y num ${pins.length > 1 && p.prediction === top ? 'top' : ''}">${fmt(p.prediction)}<small>${unitShort()}</small></div>
       <dl>
-        <dt>Rainfall</dt><dd>${Math.round(f.Rainfall_mm)} mm</dd>
-        <dt>Temperature</dt><dd>${f.Temperature_Celsius} °C</dd>
-        <dt>Soil</dt><dd>${f.Soil_Type} · pH ${f.Soil_pH}</dd>
-        <dt>Fertilizer</dt><dd>${Math.round(f.Fertilizer_kg_per_ha)} kg/ha</dd>
-        <dt>Irrigation</dt><dd>${f.Irrigation_Used}</dd>
-        <dt>Weather</dt><dd>${f.Weather_Condition}</dd>
+        <dt>${t('f.rain')}</dt><dd>${Math.round(f.Rainfall_mm)} ${t('mm')}</dd>
+        <dt>${t('f.temp')}</dt><dd>${f.Temperature_Celsius} °C</dd>
+        <dt>${t('f.soil')}</dt><dd>${nm(f.Soil_Type)} · pH ${f.Soil_pH}</dd>
+        <dt>${t('f.fert')}</dt><dd>${Math.round(f.Fertilizer_kg_per_ha)} ${t('kgha')}</dd>
+        <dt>${t('f.irr')}</dt><dd>${t(f.Irrigation_Used === 'Yes' ? 'yes' : 'no')}</dd>
+        <dt>${t('f.weather')}</dt><dd>${nm(f.Weather_Condition)}</dd>
       </dl>
     </article>`;
   }).join('');
@@ -710,23 +717,27 @@ $('#compare-grid').addEventListener('click', e => {
 // =========================================================
 // Sample farm and reset
 // =========================================================
+// Put a farm's details into the form and predict
+function fillForm(farm) {
+  for (const [name, value] of Object.entries(farm)) {
+    const el = form.elements[name];
+    if (!el) continue;
+    if (name === 'Irrigation_Used') el.checked = value === 'Yes';
+    else if (el instanceof RadioNodeList) { const r = $(`input[name="${name}"][value="${value}"]`, form); if (r) r.checked = true; }
+    else el.value = typeof value === 'number' ? Math.round(value * 10) / 10 : value;
+    state.touched.add(name);
+  }
+  clearErrors();
+  updateSliders();
+  buildField();
+  schedule(0);
+}
+
 async function loadSample() {
   try {
-    const farm = await (await fetch('/api/sample')).json();
-    for (const [name, value] of Object.entries(farm)) {
-      const el = form.elements[name];
-      if (!el) continue;
-      if (name === 'Irrigation_Used') el.checked = value === 'Yes';
-      else if (el instanceof RadioNodeList) { const r = $(`input[name="${name}"][value="${value}"]`, form); if (r) r.checked = true; }
-      else el.value = value;
-      state.touched.add(name);
-    }
-    clearErrors();
-    updateSliders();
-    buildField();
-    schedule(0);
+    fillForm(await (await fetch('/api/sample')).json());
   } catch {
-    showErrors(['Could not load a sample farm. Is app.py running?']);
+    showErrors([t('err.sample')]);
   }
 }
 $('#sample-btn').addEventListener('click', loadSample);
@@ -747,42 +758,60 @@ $('#reset-btn').addEventListener('click', () => {
   delete $('#big-value').dataset.tons;
   updateSliders();
   buildField();
-  setStatus('', 'Choose a crop to begin');
+  setStatus('', t('status.start'));
 });
 
 // =========================================================
 // Save report as PDF (browser print → "Save as PDF")
 // =========================================================
-const REPORT_FIELDS = [
-  ['Crop', 'Crop'], ['Country', 'Country'], ['Region', 'Region'], ['Year', 'Season'],
-  ['Days_to_Harvest', 'Days to harvest'], ['Soil_Type', 'Soil type'], ['Soil_pH', 'Soil pH'],
-  ['Rainfall_mm', 'Rainfall (mm)'], ['Temperature_Celsius', 'Temperature (°C)'],
-  ['Weather_Condition', 'Usual weather'], ['Fertilizer_kg_per_ha', 'Fertilizer (kg/ha)'],
-  ['Irrigation_Used', 'Irrigation'], ['Prev_5yr_Avg_Yield', 'Previous 5-year yield (t/ha)'],
-];
+const REPORT_FIELDS = ['Crop', 'Country', 'Region', 'Year', 'Days_to_Harvest', 'Soil_Type', 'Soil_pH', 'Rainfall_mm',
+                       'Temperature_Celsius', 'Weather_Condition', 'Fertilizer_kg_per_ha', 'Irrigation_Used', 'Prev_5yr_Avg_Yield'];
+const NAMED_FIELDS = ['Crop', 'Country', 'Region', 'Soil_Type', 'Weather_Condition'];
 
 $('#report-btn').addEventListener('click', () => {
   const r = state.result;
   if (!r) return;
   const f = r.farm, reco = r.recommendation;
-  $('#report-date').textContent = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-  $('#report-farm').innerHTML = REPORT_FIELDS.map(([k, label]) => `<tr><td>${label}</td><td>${f[k]}</td></tr>`).join('');
+  $('#report-date').textContent = new Date().toLocaleDateString(LANG === 'ur' ? 'ur-PK' : undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  const shown = k => NAMED_FIELDS.includes(k) ? nm(f[k]) : k === 'Irrigation_Used' ? t(f[k] === 'Yes' ? 'yes' : 'no') : f[k];
+  $('#report-farm').innerHTML = REPORT_FIELDS.map(k => `<tr><td>${t('rep.' + k)}</td><td>${shown(k)}</td></tr>`).join('');
   $('#report-yield').textContent = `${fmt(r.prediction)} ${unitLong()}`;
-  $('#report-context').textContent = `Likely between ${fmt(r.likely[0])} and ${fmt(r.likely[1])} ${unitShort()}. ${$('#fact-avg').textContent}.`;
+  $('#report-context').textContent = `${t('rep.likely', { a: fmt(r.likely[0]), b: fmt(r.likely[1]), u: unitShort() })} ${$('#fact-avg').textContent}`;
   $('#report-reco').innerHTML = reco.items.map(i =>
     `<li><b>${i.title}.</b> ${i.detail}${i.change ? ` (${fmtSigned(i.gain)} ${unitShort()})` : ''}</li>`).join('') +
-    (reco.gain > 0 ? `<li>With all changes: about <b>${fmt(reco.yield)} ${unitShort()}</b>.</li>` : '');
-  $('#report-tips').innerHTML = reco.tips.length ? reco.tips.map(t => `<li>${t}</li>`).join('') : '<li>Rainfall and temperature suit this crop.</li>';
+    (reco.gain > 0 ? `<li>${t('rep.all', { v: fmt(reco.yield), u: unitShort() })}</li>` : '');
+  $('#report-tips').innerHTML = reco.tips.length ? reco.tips.map(tip => `<li>${tip}</li>`).join('') : `<li>${t('rep.notips')}</li>`;
   const m = models.find(x => x.name === r.model);
-  $('#report-note').textContent = `Estimate from the ${m.name} model (${m.accuracy}% accuracy on unseen farms, typical error ± ${m.mae} t/ha).`;
+  $('#report-note').textContent = t('rep.note', { m: m.name, acc: m.accuracy, mae: m.mae });
   window.print();
 });
 
 // =========================================================
 // Start
 // =========================================================
-applyUnitLabels();
+// Region buttons: N / E / S / W in English, full names in Urdu
+function regionLabels() {
+  $$('[data-region]').forEach(el => { el.textContent = LANG === 'ur' ? nm(el.dataset.region) : el.dataset.region[0]; });
+}
+
+// Language switch: re-draw everything, and ask the server again for its text
+$$('input[name="lang"]').forEach(r => r.addEventListener('change', e => setLang(e.target.value)));
+document.addEventListener('langchange', () => {
+  applyUnitLabels();
+  regionLabels();
+  updateSliders();
+  setModel(state.model);
+  renderPins();
+  if (state.result) schedule(0);
+  else predict();   // refreshes the status line in the new language
+});
+
+// for farmer mode: open a farm in the detailed view
+window.Dashboard = { fill: farm => { showView('predict'); fillForm(farm); } };
+
+setLang(LANG);
 setModel(state.model);
 updateSliders();
 buildField();
 renderPins();
+showView(localStorage.getItem('view') || 'farmer');

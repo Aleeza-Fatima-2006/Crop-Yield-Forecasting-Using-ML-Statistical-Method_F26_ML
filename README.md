@@ -54,8 +54,13 @@ The ensemble models do much better than Linear Regression because yield does not
 | `models/` | All six trained models (full pipelines), so the web app can switch between them |
 | `crop_yield_model_comparison.csv` | Comparison table of the six models |
 | `app.py` | Flask web app (backend) |
-| `templates/index.html`, `static/style.css`, `static/script.js` | Web app page, styling and behaviour |
-| `screenshot.png` | Screenshot of the web app |
+| `farmer_guide.py` | Kisan guide: advice for farmers in maunds per acre and 50 kg bags, in English and Urdu |
+| `texts.py` | English and Urdu text sent by the server (recommendations, tips, explanations) |
+| `templates/index.html`, `static/style.css` | Web app page and styling |
+| `static/farmer.js` | Farmer mode (picture questions, results, guide, crop chooser) |
+| `static/script.js` | Detailed view, comparison and model pages |
+| `static/i18n.js` | English and Urdu text for the page |
+| `screenshot.png`, `screenshot-urdu.png` | Screenshots of the web app |
 
 ## How to run
 
@@ -71,9 +76,12 @@ The ensemble models do much better than Linear Regression because yield does not
 
 ## Web app
 
-A web dashboard for predicting yield and getting advice, built with Flask.
+A web app for predicting yield and getting advice, built with Flask. It works in **English and Urdu** and has two parts:
+a simple **farmer mode** for people with little or no reading or farming experience, and a **detailed view** for experts.
 
-![Crop Yield Predictor web app](screenshot.png)
+![Farmer mode](screenshot.png)
+
+![Farmer mode in Urdu](screenshot-urdu.png)
 
 **Run it:**
 ```bash
@@ -82,7 +90,18 @@ python app.py
 ```
 Then open **http://127.0.0.1:5000** in your browser.
 
-**What it does:**
+**Farmer mode (the first screen):** made for people who may not read well or have never used an app.
+- **Light, high-contrast and large:** readable in sunlight, with a font designed for low vision (Atkinson Hyperlegible) and large Nastaliq for Urdu. The top bar only has **Text size** (three sizes), **Read aloud** and the **English / اردو** switch; the expert pages are behind a small link at the bottom.
+- **Every answer is a picture:** one question per screen, with big picture buttons (soil colours, rain clouds, the sun, fertilizer bags, compass arrows with big city names for each part of Pakistan). The answers so far are shown as small pictures that can be tapped to change them. Hard questions have an **I don't know** button.
+- **Results as pictures:** the harvest in **maunds per acre**, drawn as sacks (each sack = 5 maunds), a happy / neutral / sad face compared with other farms, and two bars showing *now* and *what it can be*.
+- **Do these things:** numbered cards with one short sentence each (for example *Give water to your crop* or *Put 1.5 bags of fertilizer in each acre*, with the bags drawn), and how many maunds each step adds, as worked out by the model.
+- **Where to sell:** the big markets near the farmer for that crop (for example Lahore, Faisalabad and Gujranwala for wheat in the east; Sanghar, Hyderabad and Mirpur Khas for cotton in the south), who buys the crop, and selling tips.
+- **More advice:** fold-out sections on soil, fertilizer, water, seed and sowing time, crop care and selling.
+- **Crop chooser for new farmers:** all six crops with stars (how well each suits the land), the expected maunds per acre and the sowing season. Tapping a crop opens its full advice.
+- **Read aloud:** reads each question, the result and each card aloud, when the phone or browser has a voice for that language. When switched on, new screens are read automatically.
+- Works with a keyboard and screen readers (focus moves to each new question), and respects the "reduce motion" setting.
+
+**Detailed view:**
 - **Live prediction:** pick a crop, location, soil and weather, and the predicted yield appears and updates as you move the sliders. There is no Predict button.
 - **Choose the model:** CatBoost (the best) is used by default, but any of the six models can be picked from the *Model* menu at the top.
 - **A growing field:** the crop stalks in the result card grow to a height that matches the predicted yield, next to dashed lines for the country average and the yield with the recommended changes.
@@ -93,7 +112,7 @@ Then open **http://127.0.0.1:5000** in your browser.
 - **Why this number?** For each detail of the farm, the app puts back the value of a typical farm of the same crop and country and shows how much the prediction changes. This works the same way for all six models.
 - **Compare farms:** pin up to four predictions and see them side by side
 - **The model:** training vs test scores, accuracy and typical error of all six models
-- A **tons/hectare ↔ kg/acre** switch, a **Save report** button (one-page PDF through the browser's print dialog) and a layout that also works on phones
+- A **tons/hectare ↔ kg/acre ↔ maunds/acre** switch, a **Save report** button (one-page PDF through the browser's print dialog) and a layout that also works on phones
 
 The app uses `crop_yield_model_comparison.csv`, `crop_yield_realistic.csv`, the `models/` folder and `best_crop_yield_model.pkl`, so these must be in the same folder as `app.py`. If `models/` is missing, the app still runs with the best model only.
 
